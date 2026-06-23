@@ -12,7 +12,7 @@ Boot NixOS on old iPads (2011-2017, A5–A11 chips) via checkm8 bootrom exploit,
 
 ## Project Structure
 
-```
+```text
 ipad-nixos/
 ├── research/          # Phase 0 output — feasibility analysis
 │   ├── landscape.md   # Existing projects analysis
@@ -27,7 +27,7 @@ ipad-nixos/
 ├── devenv.nix         # Development environment
 ├── flake.nix          # Nix flake
 └── CLAUDE.md          # This file
-```
+```text
 
 ## Phase 0: Research & Feasibility (autonomous)
 
@@ -78,7 +78,7 @@ Requires physical iPad + USB connection to NixOS workstation.
 
 ### Feedback Loop Setup
 
-```
+```text
 NixOS ThinkPad ──USB──► iPad Air 2
      │                      │
      ├─ Claude reads serial ◄─ /dev/ttyACM0 (boot logs)
@@ -86,7 +86,7 @@ NixOS ThinkPad ──USB──► iPad Air 2
      ├─ Claude prepares flash scripts
      │
      └─ User: runs ./flash.sh, takes photos for display testing
-```
+```text
 
 ### Tools
 
