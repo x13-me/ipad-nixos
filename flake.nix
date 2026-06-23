@@ -11,44 +11,58 @@
 
   outputs = { self, nixpkgs, devenv, ... }@inputs:
     let
-      buildSystem = "x86_64-linux";
-      pkgs = nixpkgs.legacyPackages.${buildSystem};
+      # Define systems this flake supports building on
+      supportedSystems = [ "x86_64-linux" "aarch64-linux" ];
 
-      # Cross-compilation: build on x86_64, target aarch64 (iPad ARM64)
-      # glibc variant — used for the kernel build (buildLinux handles cross internally)
-      pkgsCross = import nixpkgs {
-        localSystem.system = buildSystem;
-        crossSystem.system = "aarch64-linux";
+      # Helper to generate outputs for each supported system
+      forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
+
+      # Function to get packages for a specific system
+      getPkgsForSystem = system: import nixpkgs {
+        inherit system;
+        config = { allowUnfree = true; }; # Allow unfree packages if needed
       };
 
-      # musl variant — for the initramfs.
-      # musl gives fully self-contained binaries: no glibc version skew,
-      # simpler static linking.  aarch64-unknown-linux-musl is the triple.
-      pkgsCrossMusl = import nixpkgs {
-        localSystem.system = buildSystem;
+      # Function to get cross-compilation packages for a system targeting aarch64 (glibc)
+      getCrossPkgsForSystem = system: import nixpkgs {
+        localSystem.system = system;
+        crossSystem.system = "aarch64-linux";
+        config = { allowUnfree = true; };
+      };
+
+      # Function to get musl cross-compilation packages for a system targeting aarch64-musl
+      getMuslCrossPkgsForSystem = system: import nixpkgs {
+        localSystem.system = system;
         crossSystem = {
           config = "aarch64-unknown-linux-musl";
-          # 16KB page size is a kernel concern, not a userspace concern.
-          # musl and busybox do not need a special page-size override here.
         };
+        config = { allowUnfree = true; };
       };
     in
     {
-      # Dev shell (x86_64 tools for RE, flashing, serial, etc.)
-      devShells.${buildSystem}.default = devenv.lib.mkShell {
-        inherit inputs pkgs;
-        modules = [ ./devenv.nix ];
-      };
+      devShells = forAllSystems (system: {
+        default = devenv.lib.mkShell {
+          inherit inputs;
+          pkgs = getPkgsForSystem system;
+          modules = [ ./devenv.nix ];
+        };
+      });
 
-      # Cross-compiled packages for iPad (aarch64, 16KB pages)
-      packages.${buildSystem} = {
-        # Linux kernel for iPad Air 2 (A8X)
-        kernel = pkgsCross.callPackage ./kernel {};
+      packages = forAllSystems (system:
+        let
+          pkgs = getPkgsForSystem system;
+          # Determine if we are doing native aarch64 build or cross-compilation
+          isNativeAarch64 = system == "aarch64-linux";
+          pkgsForKernel = if isNativeAarch64 then pkgs else getCrossPkgsForSystem system;
+          pkgsForInitramfs = getMuslCrossPkgsForSystem system; # Always use musl cross for initramfs
+        in
+        {
+          # Linux kernel for iPad Air 2 (A8X)
+          kernel = pkgsForKernel.callPackage ./kernel {};
 
-        # Minimal initramfs — entire root filesystem in RAM
-        # Build: nix build .#initramfs
-        # Output: result/initrd  (symlink to result/initrd.zst)
-        initramfs = pkgsCrossMusl.callPackage ./nixos/initramfs.nix {};
-      };
+          # Minimal initramfs — entire root filesystem in RAM
+          initramfs = pkgsForInitramfs.callPackage ./nixos/initramfs.nix {};
+        }
+      );
     };
 }

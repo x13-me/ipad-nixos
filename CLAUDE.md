@@ -69,7 +69,7 @@ Systematic analysis of all existing work. No hardware needed.
 
 5. **NixOS scaffolding** — aarch64 cross-compilation:
    - Base NixOS config targeting A8X
-   - Cross-compilation flake setup
+   - Flexible flake setup for native aarch64 and x86_64 cross-compilation
    - Minimal rootfs generation
 
 ## Phase 1+: Hardware-in-the-loop (interactive)
